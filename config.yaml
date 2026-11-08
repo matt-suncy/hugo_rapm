@@ -59,6 +59,16 @@ rapm:
   split_half_reps: 100
   min_possessions_report: 500
 
+# Test 1 (H1). Thresholds turn the plan's qualitative decision rule into numbers. They are
+# our choices, not the plan's; change them here, not in code. "Above 0" means the lower
+# end of the 80% bootstrap interval for total RAPM is > 0.
+test1:
+  cohort_band: 0.30             # similar-sample players: on-court possessions within ±30%
+  top_share: 0.10               # "top ~10%" of qualified players by total RAPM
+  stable_max_rank_pct: 0.10     # "stable": total > 0 and top 10% at every λ multiplier
+  decent_reliability: 0.50      # "decent": cohort full-season (Spearman-Brown) reliability
+  low_persistence: 0.33         # "low": share of cohort standouts still top 10% in N+1
+
 stabilize:
   k_grid: [1, 2, 5, 10, 20, 30, 50, 75, 100, 150, 200, 300, 400, 500, 750, 1000, 1500, 2000]
   split_half_min_trials: 200

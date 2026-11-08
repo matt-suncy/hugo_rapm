@@ -13,7 +13,7 @@ decision-rule branch fired.
 
 ```bash
 uv sync                      # env (Python 3.11); always run code via `uv run`
-make all                     # ingest -> possessions -> validate -> test0 -> stabilize
+make all                     # ingest -> possessions -> validate -> test0 -> stabilize -> test1
 make possessions SEASON=2025-26
 make test                    # uv run pytest -q
 uv run pytest tests/test_possessions.py::test_ft_credit_uses_lineup_at_foul   # single test
@@ -35,6 +35,9 @@ Modules run as `python -m src.<module>` (e.g. `src.analysis.test0_baseline`). Im
   (2020-21 to 2026-27) RAPM spreadsheet configured under `reference_rapm`. Its `Def`
   column is points allowed, so flip the sign. Compare it against our multi-year fit,
   never the 1-year one.
+- Turning a qualitative decision rule ("decent reliability") into a number is our choice,
+  not the plan's: put the threshold in `config.yaml` (e.g. the `test1` block) and say so in
+  the report.
 - All parameters (seasons, λ grid, garbage-time rule, seeds, bootstrap reps) live in
   `config.yaml`; don't hard-code them. In YAML, quote the keys `"off"`/`"on"`/`"no"`, since
   YAML 1.1 parses them as booleans.

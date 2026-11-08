@@ -109,6 +109,30 @@ def cv_lambda(st: pd.DataFrame, grid: list[float], folds: int, seed: int) -> pd.
     return pd.DataFrame(out)
 
 
+def split_half(st: pd.DataFrame, lam: float, reps: int, seed: int) -> pd.DataFrame:
+    """Randomly split games into two halves, fit each at fixed lambda.
+
+    Returns long format (rep, half, player_id, off, def, total, poss_on), where poss_on is
+    the player's on-court possessions (offense + defense) in that half. Players absent from
+    a half come back with poss_on = 0 and zero coefficients; callers should filter them.
+    """
+    d = Design(st)
+    rng = np.random.default_rng(seed)
+    games, inv = np.unique(d.groups, return_inverse=True)
+    res = []
+    for rep in range(reps):
+        first = (rng.permutation(len(games)) < len(games) // 2)[inv]
+        for half, mask in enumerate((first, ~first)):
+            beta, _ = solve(d.X[mask], d.y[mask], d.w[mask], lam)
+            c = coefficients(d, beta)
+            col_poss = d.X[mask].T @ d.w[mask]
+            c["poss_on"] = col_poss[: d.m] + col_poss[d.m:]
+            c.insert(0, "half", half)
+            c.insert(0, "rep", rep)
+            res.append(c)
+    return pd.concat(res, ignore_index=True)
+
+
 def game_bootstrap(st: pd.DataFrame, lam: float, reps: int, seed: int,
                    track: list[int] | None = None) -> pd.DataFrame:
     """Resample games with replacement, refit at fixed lambda.

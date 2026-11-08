@@ -1,9 +1,9 @@
 PY := uv run python
 SEASON ?= 2025-26
 
-.PHONY: all setup data possessions validate test0 stabilize test lint clean-processed
+.PHONY: all setup data possessions validate test0 test1 stabilize test lint clean-processed
 
-all: data possessions validate test0 stabilize
+all: data possessions validate test0 stabilize test1
 
 setup:
 	uv sync
@@ -19,6 +19,9 @@ validate:
 
 test0:
 	$(PY) -m src.analysis.test0_baseline
+
+test1:
+	$(PY) -m src.analysis.test1_uncertainty
 
 stabilize:
 	$(PY) -m src.stabilize

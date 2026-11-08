@@ -53,3 +53,14 @@ def test_bootstrap_shapes_and_cv():
     assert set(bs.player_id) == {0, 1} and bs.rep.nunique() == 5
     cv = rapm.cv_lambda(st, [10, 100, 1000], folds=3, seed=1)
     assert len(cv) == 3 and (cv.wmse > 0).all()
+
+
+def test_split_half_halves_agree_on_synthetic_truth():
+    poss, o_true, _ = _synthetic(n_games=200)
+    st = rapm.stints(poss)
+    sh = rapm.split_half(st, lam=50, reps=2, seed=3)
+    assert set(sh.half) == {0, 1} and sh.rep.nunique() == 2
+    a = sh[(sh.rep == 0) & (sh.half == 0)].set_index("player_id").sort_index()
+    b = sh[(sh.rep == 0) & (sh.half == 1)].set_index("player_id").sort_index()
+    assert np.corrcoef(a.off, b.off)[0, 1] > 0.6
+    assert np.isclose(a.poss_on.sum() + b.poss_on.sum(), 10 * st.poss.sum())
