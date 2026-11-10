@@ -8,9 +8,9 @@ player:
 seasons:
   primary: 2025-26
   secondary: 2026-27     # monitoring; no games before 2026-10-20
-  # Historical seasons for k estimation, winner's-curse persistence, box prior.
-  # CDN play-by-play (needed for lineups) only exists from 2020-21 onward.
-  history: [2020-21, 2021-22, 2022-23, 2023-24, 2024-25]
+  # Historical seasons with lineups (winner's-curse persistence, box prior). 2018-19 and
+  # 2019-20 come from stats.nba.com v2 play-by-play (see sources.cdn_pbp_first_season).
+  history: [2018-19, 2019-20, 2020-21, 2021-22, 2022-23, 2023-24, 2024-25]
   # Season totals (no lineups needed) reach further back.
   totals_history: [2018-19, 2019-20, 2020-21, 2021-22, 2022-23, 2023-24, 2024-25]
 
@@ -38,6 +38,9 @@ sources:
   shufinskiy_base: https://github.com/shufinskiy/nba_data/raw/main/datasets
   pbpstats_api: https://api.pbpstats.com
   request_pause_seconds: 1.5   # politeness delay between uncached API calls
+  # cdnnba (CDN live PBP) archives start here. Earlier seasons use the stats.nba.com v2
+  # archives (nbastats_<year>), converted by src/pbp_v2.py, which infers possession.
+  cdn_pbp_first_season: 2020-21
 
 garbage_time:
   # A possession is garbage time when it is in period >= `period` and any rule matches

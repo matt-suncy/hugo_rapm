@@ -46,7 +46,10 @@ Modules run as `python -m src.<module>` (e.g. `src.analysis.test0_baseline`). Im
 
 1. **Source.** stats.nba.com and cdn.nba.com are blocked from the dev machine. Play-by-play
    comes from shufinskiy/nba_data `cdnnba_<start year>` archives (CDN live PBP, so 2025-26
-   is `cdnnba_2025`; they start in 2020-21). api.pbpstats.com provides game possession
+   is `cdnnba_2025`; they start in 2020-21). 2018-19 and 2019-20 come from the same repo's
+   `nbastats_<year>` (stats.nba.com v2) archives; `src/pbp_v2.py` converts them to CDN
+   columns and infers the missing `possession` field, so `parse_game` is shared. Keep v2
+   rows in file order (EVENTNUM isn't chronological). api.pbpstats.com provides game possession
    counts and player season totals. Its `get-totals` caps at 500 rows, so `pbpstats_totals`
    re-queries per team, and traded players then have one row per team; aggregate by
    `EntityId`. The API omits zero-valued fields, so `fillna(0)`.

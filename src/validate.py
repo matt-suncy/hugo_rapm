@@ -54,7 +54,8 @@ def player_checks(poss: pd.DataFrame, season: str) -> pd.DataFrame:
     tot = ingest.pbpstats_totals(season)
     tot = tot.groupby("EntityId").agg(name=("Name", "first"), off_poss_pbp=("OffPoss", "sum"),
                                       def_poss_pbp=("DefPoss", "sum"),
-                                      pm_pbp=("PlusMinus", "sum"))
+                                      pm_pbp=("PlusMinus", "sum"),
+                                      teams=("TeamId", lambda x: {int(v) for v in x}))
     ours = player_on_court(poss)
     df = tot.join(ours, how="outer")
     df.index.name = "player_id"
@@ -63,9 +64,22 @@ def player_checks(poss: pd.DataFrame, season: str) -> pd.DataFrame:
 
 def report(season: str) -> str:
     poss = pd.read_parquet(config.PROCESSED / f"possessions_{season}.parquet")
-    g = game_checks(poss, season)
+    g_all = game_checks(poss, season)
+    failed = pd.read_csv(config.PROCESSED / f"failed_games_{season}.csv")
+    # Games pbpstats has but we don't: dropped by our parser, or absent from the source.
+    unparsed = set(g_all.game_id) - set(poss.game_id)
+    no_source = sorted(unparsed - set(failed.game_id))
+    g = g_all[~g_all.game_id.isin(unparsed)]
     p = player_checks(poss, season)
     pm = p.dropna(subset=["off_poss", "off_poss_pbp"])
+    # players whose teams lost no games to the above, so season totals are comparable
+    hit_teams = set(g_all[g_all.game_id.isin(unparsed)].team)
+    clean = pm[pm.teams.map(lambda t: not (t & hit_teams))]
+    pm_line = (f"- Plus-minus, the {len(clean)} players whose teams lost no games: exact "
+               f"{(clean.plus_minus == clean.pm_pbp).mean():.1%}; 99th percentile abs diff "
+               f"{np.percentile(np.abs(clean.plus_minus - clean.pm_pbp), 99):.0f}; max abs diff "
+               f"{np.abs(clean.plus_minus - clean.pm_pbp).max():.0f}") if unparsed else None
+    def_ratio = pm.def_poss_pbp.sum() / pm.off_poss_pbp.sum() - 1
     big = pm[pm.off_poss_pbp >= 500]
     hugo = p[p.player_id == config.load()["player"]["id"]]
     hugo_lines = ["Did not play this season.", ""] if hugo.empty else [
@@ -76,7 +90,6 @@ def report(season: str) -> str:
         f"| Plus-minus | {hugo.plus_minus.iat[0]:+.0f} | {hugo.pm_pbp.iat[0]:+.0f} |",
         "",
     ]
-    failed = pd.read_csv(config.PROCESSED / f"failed_games_{season}.csv")
 
     def pct(x):
         return f"{100 * x:.1f}%"
@@ -88,6 +101,10 @@ def report(season: str) -> str:
         "",
         "## Game level (team-games)",
         "",
+        f"- Games in pbpstats: {g_all.game_id.nunique()}; parsed: {g.game_id.nunique()}; "
+        f"dropped by our parser: {len(failed)}; missing from the source: {len(no_source)}"
+        + (f" ({', '.join(str(x) for x in no_source)})" if no_source else "")
+        + ". The figures below cover parsed games.",
         f"- Team-games: {len(g)}; our total possessions {g.poss_ours.sum():,} vs pbpstats "
         f"{g.poss_pbp.sum():,} ({g.poss_diff.sum():+,})",
         f"- Possession count exact: {pct((g.poss_diff == 0).mean())}; within ±1: "
@@ -102,13 +119,13 @@ def report(season: str) -> str:
         f"median abs diff {np.median(np.abs(pm.off_poss - pm.off_poss_pbp)):.0f}",
         f"- Def. possessions: corr {np.corrcoef(pm.def_poss, pm.def_poss_pbp)[0, 1]:.4f}, "
         f"median abs diff {np.median(np.abs(pm.def_poss - pm.def_poss_pbp)):.0f}",
-        f"- Note: pbpstats' summed player DefPoss is "
-        f"{pm.def_poss_pbp.sum() / pm.off_poss_pbp.sum() - 1:+.2%} vs its OffPoss (OffPoss "
-        "equals 5x its game totals), so its DefPoss uses a different convention; compare "
-        "on OffPoss.",
-        f"- Plus-minus exact: {pct((pm.plus_minus == pm.pm_pbp).mean())}; "
+        *([f"- Note: pbpstats' summed player DefPoss is {def_ratio:+.2%} vs its OffPoss "
+           "(OffPoss equals 5x its game totals), so its DefPoss uses a different "
+           "convention; compare on OffPoss."] if abs(def_ratio) > 0.001 else []),
+        f"- Plus-minus, all players: exact {pct((pm.plus_minus == pm.pm_pbp).mean())}; "
         f"median abs diff {np.median(np.abs(pm.plus_minus - pm.pm_pbp)):.0f}; "
         f"max abs diff {np.abs(pm.plus_minus - pm.pm_pbp).max():.0f}",
+        *([pm_line] if pm_line else []),
         "",
         "## Hugo Gonzalez",
         "",
@@ -116,8 +133,8 @@ def report(season: str) -> str:
         "## Games dropped by the parser",
         "",
         (failed.to_markdown(index=False) if len(failed) else "None.") + "\n"
-        "Dropped games still count in the pbpstats totals above, so they show up as "
-        "possession/plus-minus gaps for the players involved.",
+        "Dropped and missing games still count in pbpstats' player totals, so they show up "
+        "as possession/plus-minus gaps for the players involved.",
         "",
         "## Largest player discrepancies (plus-minus)",
         "",

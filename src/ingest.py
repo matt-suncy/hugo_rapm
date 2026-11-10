@@ -1,8 +1,9 @@
 """Raw data acquisition. Everything is cached under data/raw/ and never re-downloaded.
 
 Sources (see reports/data_gaps.md for why these and not stats.nba.com):
-  * shufinskiy/nba_data GitHub archives: full-season CDN play-by-play (`cdnnba`) and
-    ShotChartDetail (`shotdetail`) dumps, keyed by season start year.
+  * shufinskiy/nba_data GitHub archives: full-season CDN play-by-play (`cdnnba`, 2020-21
+    on), stats.nba.com v2 play-by-play (`nbastats`, earlier seasons) and ShotChartDetail
+    (`shotdetail`) dumps, keyed by season start year.
   * api.pbpstats.com: per-game possession counts and player season totals, used as an
     independent check on our lineup/possession parsing and as box-score inputs.
 
@@ -143,8 +144,10 @@ def main() -> None:
         pbpstats_totals(s)
     if args.totals_only:
         return
+    first_cdn = config.season_start_year(cfg["sources"]["cdn_pbp_first_season"])
     for s in seasons:
-        for kind in ("cdnnba", "shotdetail"):
+        pbp = "cdnnba" if config.season_start_year(s) >= first_cdn else "nbastats"
+        for kind in (pbp, "shotdetail"):
             print(f"[ingest] {kind} {s}")
             archive(kind, s)
         pbpstats_games(s)

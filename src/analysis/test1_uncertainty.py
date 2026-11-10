@@ -4,8 +4,8 @@ Four parts, all on 1-year ridge RAPM (same procedure as Test 0's 1-year fit):
   1. game bootstrap of Hugo's O/D/total at the CV-optimal λ (80% / 95% percentile intervals)
   2. λ sensitivity at the configured multipliers of that λ
   3. winner's curse: among players with on-court possessions within ±band of Hugo's, how
-     often a top-share RAPM player in season N is still top-share in N+1 (2020-21 onward;
-     lineup data doesn't reach 2018-19)
+     often a top-share RAPM player in season N is still top-share in N+1 (seasons from
+     config.yaml `seasons.history`)
   4. split-half reliability over random game halves of the primary season
 
 The decision rule thresholds live in config.yaml `test1`.
@@ -324,8 +324,11 @@ def main() -> None:
         f"{lams}). A standout is a "
         f"cohort player ranked in the top {share:.0%} in season N (cohort defined by Hugo's "
         f"{primary} possession count). A standout who doesn't qualify in N+1 counts as not "
-        "staying. Lineup data starts in 2020-21, so there are "
-        f"{len(per_pair)} season pairs rather than the plan's 2018-19 start.",
+        f"staying. {len(per_pair)} season pairs. Seasons before "
+        f"{cfg['sources']['cdn_pbp_first_season']} are parsed from stats.nba.com v2 "
+        "play-by-play (see their validation reports). The cohort band is in raw "
+        "possessions, so in the shortened 2019-20 and 2020-21 seasons it covers players "
+        "with a larger share of their team's minutes.",
         "",
         pair_tbl.to_markdown(index=False,
                              floatfmt=("", "g", "g", "g", "g", "+.2f", "+.2f", ".0%")),

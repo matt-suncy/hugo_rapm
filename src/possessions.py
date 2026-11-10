@@ -1,5 +1,7 @@
 """Lineup reconstruction and possession table from CDN play-by-play.
 
+Seasons before the CDN dumps start are converted to the same shape by `src/pbp_v2.py`.
+
 Pipeline per game:
   1. Period starters: a player started the period if his first appearance in it is
      anything other than "SUB in". Players who play a whole period without recording
@@ -34,7 +36,7 @@ from itertools import combinations
 import numpy as np
 import pandas as pd
 
-from src import config, ingest
+from src import config, ingest, pbp_v2
 
 _CLOCK = re.compile(r"PT(\d+)M([\d.]+)S")
 FGA_TYPES = {"2pt", "3pt"}
@@ -379,9 +381,18 @@ def garbage_time_flags(df: pd.DataFrame, rule: dict) -> pd.Series:
 
 # --------------------------------------------------------------------------- driver
 
+def season_events(season: str) -> pd.DataFrame:
+    """CDN play-by-play, or v2 play-by-play converted to CDN shape for seasons before the
+    CDN dumps start (config.yaml `sources.cdn_pbp_first_season`)."""
+    first = config.load()["sources"]["cdn_pbp_first_season"]
+    if config.season_start_year(season) >= config.season_start_year(first):
+        return ingest.archive("cdnnba", season)
+    return pbp_v2.to_cdn(ingest.archive("nbastats", season))
+
+
 def build(season: str, allow_api_fill: bool = True) -> tuple[pd.DataFrame, pd.DataFrame]:
     cfg = config.load()
-    ev = ingest.archive("cdnnba", season)
+    ev = season_events(season)
     games = ingest.pbpstats_games(season).set_index("GameId")
     ev = ev[ev.gameId.isin(games.index)]
     all_rows, all_shots, issues, failed = [], [], [], []
