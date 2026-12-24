@@ -93,6 +93,16 @@ test2:
   distance_bins_ft: [25, 26, 27, 28, 30, 33, 40]   # edges, above-the-break threes
   low_volume_attempts: 200      # "low-volume shooter" in the calibration table
 
+# Test 5 (H3 vs H2). Set before any of Hugo's factor numbers were looked at. The plan says
+# "concentrated" without a number; the user agreed to "more than half". It is applied to raw
+# offensive RAPM at Test 1's λ, split exactly by factor (src/factors.py). Shooting = 2P + 3P;
+# rebounds and turnovers count together; free throws belong to neither. If neither group, or
+# both (possible when another factor is negative), passes the cut, the result is "mixed".
+test5:
+  concentrated_share: 0.5
+  # λ grid for the plan's one-ridge-per-factor version, each with its own denominator
+  lambda_grid: [250, 500, 1000, 2000, 3000, 4000, 6000, 8000, 12000, 20000, 50000, 100000]
+
 stabilize:
   k_grid: [1, 2, 5, 10, 20, 30, 50, 75, 100, 150, 200, 300, 400, 500, 750, 1000, 1500, 2000]
   split_half_min_trials: 200

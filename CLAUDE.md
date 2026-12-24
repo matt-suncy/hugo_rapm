@@ -13,7 +13,7 @@ decision-rule branch fired.
 
 ```bash
 uv sync                      # env (Python 3.11); always run code via `uv run`
-make all                     # ingest -> possessions -> validate -> test0 -> stabilize -> test1 -> test2
+make all                     # ingest -> possessions -> validate -> test0 -> stabilize -> test1 -> test2 -> test5
 make possessions SEASON=2025-26   # one season; blank = all seasons in config.yaml
 make test                    # uv run pytest -q
 uv run pytest tests/test_possessions.py::test_ft_credit_uses_lineup_at_foul   # single test
@@ -94,5 +94,11 @@ Modules run as `python -m src.<module>` (e.g. `src.analysis.test0_baseline`). Im
    `openness()` is a side note only: `ingest.defender_buckets` has defender distance per
    player-game, not per shot, so never use it to score shots or to move the decision.
 
-The plan's deliverables tree names `box_prior.py`, `context.py`, `factors.py`
-and `simulate.py` for Tests 3–7. Their order of work is in plan section 8.
+8. **`src/factors.py`** (Test 5): splits points into 2P, 3P, turnover, rebound and FT terms at
+   league values. At one λ the factor coefficients add up to RAPM exactly; that split decides
+   the branch. One ridge per factor (own denominator and λ) is the cross-check. The terms are
+   named `turnover`/`rebound` so they don't clash with the `tov`/`oreb` counts. Team `oreb`
+   includes team rebounds and missed-FT rebounds; a player's own `oreb` rate doesn't.
+
+The plan's deliverables tree names `box_prior.py`, `context.py`
+and `simulate.py` for Tests 3, 4 and 7. Their order of work is in plan section 8.
