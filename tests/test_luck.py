@@ -76,3 +76,27 @@ def test_row_luck_sums_to_rows():
     poss = pd.DataFrame({"row_id": ["a", "b", "c"]})
     shots = pd.DataFrame({"row_id": ["c", "a", "a"]})
     assert L.row_luck(poss, shots, np.array([1.0, 2.0, -0.5])).tolist() == [1.5, 0.0, 1.0]
+
+
+def test_openness_recovers_on_off_gap_net_of_shooter_and_game():
+    # two teammates and the player (id 9); wide-open share = shooter + game + 0.10 * on-share
+    base, threes, rows = {1: 0.30, 2: 0.50}, [], []
+    for g in range(12):
+        for s, b in base.items():
+            on = (g * (s + 2)) % 11
+            wide = 100 * (b + 0.01 * g + 0.10 * on / 10) if on <= 10 else 0
+            threes += [(g, s, i < on) for i in range(10)]
+            rows.append((g, s, 100 - wide, 0, wide))
+        threes += [(g, 9, True)] * 5
+        rows.append((g, 9, 0, 0, 5))
+    t = pd.DataFrame(threes, columns=["game_id", "shooter_id", "on"])
+    b = pd.DataFrame(rows, columns=["game_id", "shooter_id", "a_close", "a_open", "a_wide"])
+    b["a_open"] = 1e-9                                # keeps its league 3P% defined
+    b = b.assign(m_close=0.30 * b.a_close, m_open=0.35 * b.a_open, m_wide=0.40 * b.a_wide)
+    r = L.openness(t, b, 9, 20, 1)
+    assert abs(r["teammates"]["wide"]["est"] - 10) < 1e-4
+    assert abs(r["teammates"]["implied"]["est"] - 1) < 1e-4      # 10 points x (40% - 30%)
+    assert r["own"]["implied"]["est"] > 0
+    assert r["n_on_own"] == 60
+    lo, hi = sorted(r[w]["implied"]["est"] for w in ("teammates", "own"))
+    assert lo < r["combined"]["implied"]["est"] < hi

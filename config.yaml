@@ -37,6 +37,11 @@ reference_rapm:
 sources:
   shufinskiy_base: https://github.com/shufinskiy/nba_data/raw/main/datasets
   pbpstats_api: https://api.pbpstats.com
+  # Closest-defender counts per player-game, copied by a third party from NBA.com's tracking
+  # dashboards. No licence, so the file stays in data/raw (not in git). Pinned to a commit
+  # because the owner re-pulls and revises it. Files are named by the season's END year.
+  player_sheets_base: https://raw.githubusercontent.com/gabriel1200/player_sheets
+  player_sheets_commit: 2cd2e22018f27b191e36a76bfd9df774e5dbfc9a
   request_pause_seconds: 1.5   # politeness delay between uncached API calls
   # cdnnba (CDN live PBP) archives start here. Earlier seasons use the stats.nba.com v2
   # archives (nbastats_<year>), converted by src/pbp_v2.py, which infers possession.

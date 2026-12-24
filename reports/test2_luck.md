@@ -81,12 +81,30 @@ Scored on 2025-26 shots each model had not seen, leaving out 3PA beyond 33 ft. S
 
 League-wide, expected and actual points differ by -2 on threes and +156 on free throws, out of 284,394. A league-wide difference moves the intercept, not the comparison between players. Cross-validated error of RAPM falls from 3,907 to 2,205 on the adjusted target, mostly because the target itself is less noisy.
 
+## Side note: were Boston's threes more open with Hugo on?
+
+A check on whether better looks, not luck, explain the threes. It does not feed the adjustment, the estimates above or the decision.
+
+With Hugo on, Boston shot 1.7 points of 3P% above expected. Openness accounts for +0.07 of those points (95% interval -0.27 to +0.44), worth +0.04 (-0.13 to +0.21) on his offensive RAPM.
+
+| Threes with Hugo on | 3PA | Openness, points of 3P% (95% interval) | Wide-open share, points (95% interval) |
+|---|---|---|---|
+| Teammates, on minus off | 832 | -0.10 (-0.49 to +0.31) | -1.98 (-9.34 to +6.15) |
+| Hugo's own, minus league average | 116 | +1.33 (+0.90 to +1.71) | +28.02 (+19.16 to +36.03) |
+| Combined | 948 | +0.07 (-0.27 to +0.44) | +1.69 (-5.15 to +8.88) |
+
+- **Openness** is the 3P% a mix of defender distances would give at the league's average for each distance: 31.9% at 0-4 ft, 34.4% at 4-6 ft and 38.4% at 6+ ft (wide open).
+- **Teammates** are compared with themselves, on against off, allowing for who shot and in which game. The source gives counts per player-game, not per shot, so this rests on how openness moves with the share of a shooter's threes taken alongside Hugo.
+- **Hugo's own threes** have no "off" version, so they are compared with the league average.
+- **Intervals** resample Boston's games. They hold the league's 3P% by distance and, for RAPM, the conversion fixed. Those 3P% are not adjusted for shooter or location.
+- **Source:** closest-defender counts from github.com/gabriel1200/player_sheets, an unlicensed copy of NBA.com data, covering 99.7% of the season's threes. See `reports/data_gaps.md`.
+
 ## Method and limits
 
 - Shooter skill uses only games before the one being scored, padded with k = 391 (3P) and 29 (FT). Each season back counts 1× (3P) and 0.75× (FT), chosen on 2021-22 to 2024-25.
 - Shot context is corner, distance, pull-up, step-back, fadeaway, turnaround, second chance and after a turnover, plus the shooter's prior attempts. Attempts are never changed, so credit for creating open or close shots stays.
 - Play-by-play labels that depend on the result are not used: assisted, bank, running, fastbreak.
-- Defender distance isn't available per shot. If Boston's threes with Hugo on were more open than their location suggests, some of what is called luck here is real; the same goes for opponents' threes and his defense.
+- Defender distance isn't available per shot, so it isn't in the shooting model. The side note above checks Boston's threes with game-level counts; opponents' threes, which bear on his defense, are not checked.
 - Two-point shooting is left alone, as the plan specifies.
 
 ![Calibration, raw vs adjusted RAPM, and sources of luck](figures/test2_luck.png)

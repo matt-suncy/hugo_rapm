@@ -91,6 +91,8 @@ Modules run as `python -m src.<module>` (e.g. `src.analysis.test0_baseline`). Im
    `assisted`, `bank`, `running` or `fastbreak` as features: those labels depend on the
    result. Compare raw and adjusted fits at the same λ; at fixed λ the fit is linear in
    points, so differences split exactly by source.
+   `openness()` is a side note only: `ingest.defender_buckets` has defender distance per
+   player-game, not per shot, so never use it to score shots or to move the decision.
 
 The plan's deliverables tree names `box_prior.py`, `context.py`, `factors.py`
 and `simulate.py` for Tests 3–7. Their order of work is in plan section 8.

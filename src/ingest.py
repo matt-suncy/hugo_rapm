@@ -6,6 +6,8 @@ Sources (see reports/data_gaps.md for why these and not stats.nba.com):
     (`shotdetail`) dumps, keyed by season start year.
   * api.pbpstats.com: per-game possession counts and player season totals, used as an
     independent check on our lineup/possession parsing and as box-score inputs.
+  * gabriel1200/player_sheets: threes by closest-defender distance per player-game, for
+    Test 2's side note on openness.
 
 Every download is logged to data/raw/manifest.csv with its UTC retrieval time.
 """
@@ -26,7 +28,7 @@ import requests
 from src import config
 
 MANIFEST = config.RAW / "manifest.csv"
-_UA = {"User-Agent": "hugo-rapm research (cached, rate-limited)"}
+_UA = {"User-Agent": "basketball research script (cached, rate-limited)"}
 _last_request = 0.0
 
 
@@ -85,6 +87,33 @@ def archive(kind: str, season: str) -> pd.DataFrame:
     df = pd.read_csv(tar, compression={"method": "tar", "mode": "r:xz"}, low_memory=False)
     df.to_parquet(pq, index=False)
     return df
+
+
+# ------------------------------------------------------------------- defender distance
+
+def defender_buckets(season: str) -> pd.DataFrame:
+    """Threes made and attempted per player-game by closest-defender distance.
+
+    Columns: game_id, shooter_id, then a_/m_ (attempts/makes) for each bucket: `close`
+    (0-4 ft), `open` (4-6 ft) and `wide` (6+ ft). The source's 0-2 ft bucket is merged into
+    0-4 because its share and 3P% jump from 2024-25 on. Attempts with no bucket are absent.
+    """
+    src = config.load()["sources"]
+    commit, year = src["player_sheets_commit"], config.season_start_year(season) + 1
+    path = config.RAW / "player_sheets" / f"all_{year}_{commit[:7]}.parquet"
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        url = f"{src['player_sheets_base']}/{commit}/game_report/all_games/all_{year}.parquet"
+        path.write_bytes(_polite_get(url).content)
+        _log("gabriel1200/player_sheets", url, path)
+    parts = {"close": ("very_tight", "tight"), "open": ("open",), "wide": ("wide_open",)}
+    cols = [f"{b}_FG3{s}" for bs in parts.values() for b in bs for s in "AM"]
+    d = pd.read_parquet(path, columns=["GAME_ID", "PLAYER_ID", *cols])
+    out = pd.DataFrame({"game_id": d.GAME_ID.astype(int), "shooter_id": d.PLAYER_ID.astype(int)})
+    for name, bs in parts.items():
+        for s in "AM":
+            out[f"{s.lower()}_{name}"] = d[[f"{b}_FG3{s}" for b in bs]].fillna(0).sum(axis=1)
+    return out
 
 
 # --------------------------------------------------------------------------- pbpstats
@@ -151,6 +180,8 @@ def main() -> None:
             print(f"[ingest] {kind} {s}")
             archive(kind, s)
         pbpstats_games(s)
+    if cfg["seasons"]["primary"] in seasons:
+        defender_buckets(cfg["seasons"]["primary"])
 
 
 if __name__ == "__main__":

@@ -20,7 +20,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from src import config, luck, rapm  # noqa: E402
+from src import config, ingest, luck, rapm  # noqa: E402
 from src.analysis import common  # noqa: E402
 from src.stabilize import stable_rate  # noqa: E402
 
@@ -119,6 +119,49 @@ def decide(total: float, tc: dict) -> str:
     if total >= tc["near_min_total"]:
         return "stays"
     return "collapses" if total <= tc["collapse_max_total"] else "partial"
+
+
+def openness_note(op: dict) -> list[str]:
+    """Report lines for the defender-distance side note."""
+    def ci(who, what, scale=1.0):
+        d = op[who][what]
+        return (f"{scale * d['est']:+.2f} ({scale * d['p2.5']:+.2f} to "
+                f"{scale * d['p97.5']:+.2f})")
+
+    def row(label, n, who):
+        return f"| {label} | {n:,} | {ci(who, 'implied')} | {ci(who, 'wide')} |"
+
+    b, c, per = op["bucket_3p"], op["combined"]["implied"], op["offense_per_point"]
+    n_own, n_mates = op["n_on_own"], op["n_on_teammates"]
+    return [
+        "A check on whether better looks, not luck, explain the threes. It does not feed the "
+        "adjustment, the estimates above or the decision.",
+        "",
+        f"With Hugo on, Boston shot {op['gap']:.1f} points of 3P% above expected. Openness "
+        f"accounts for {c['est']:+.2f} of those points (95% interval {c['p2.5']:+.2f} to "
+        f"{c['p97.5']:+.2f}), worth {ci('combined', 'implied', per)} on his offensive RAPM.",
+        "",
+        "| Threes with Hugo on | 3PA | Openness, points of 3P% (95% interval) | Wide-open share, "
+        "points (95% interval) |",
+        "|---|---|---|---|",
+        row("Teammates, on minus off", n_mates, "teammates"),
+        row("Hugo's own, minus league average", n_own, "own"),
+        row("Combined", n_mates + n_own, "combined"),
+        "",
+        "- **Openness** is the 3P% a mix of defender distances would give at the league's "
+        f"average for each distance: {b['close']:.1%} at 0-4 ft, {b['open']:.1%} at 4-6 ft and "
+        f"{b['wide']:.1%} at 6+ ft (wide open).",
+        "- **Teammates** are compared with themselves, on against off, allowing for who shot "
+        "and in which game. The source gives counts per player-game, not per shot, so this "
+        "rests on how openness moves with the share of a shooter's threes taken alongside Hugo.",
+        "- **Hugo's own threes** have no \"off\" version, so they are compared with the league "
+        "average.",
+        "- **Intervals** resample Boston's games. They hold the league's 3P% by distance and, "
+        "for RAPM, the conversion fixed. Those 3P% are not adjusted for shooter or location.",
+        "- **Source:** closest-defender counts from github.com/gabriel1200/player_sheets, an "
+        f"unlicensed copy of NBA.com data, covering {op['share_covered']:.1%} of the season's "
+        "threes. See `reports/data_gaps.md`.",
+    ]
 
 
 def plot(x: dict, raw: dict, adj: dict, iv: dict, src: pd.DataFrame, pub: dict, path) -> None:
@@ -273,6 +316,18 @@ def main() -> None:
     iv["change"] = {c: interval(boot["adj"][c] - boot["raw"][c]) for c in COMPONENTS}
 
     oo = on_off(poss, x, "full", hid, team)
+
+    # side note only: how open Boston's threes were (never enters the fits or the branch)
+    s3 = f3["shots"].assign(on=f3["shots"].row_id.map(
+        poss.set_index("row_id")[rapm.OFF].eq(hid).any(axis=1)))
+    bk = ingest.defender_buckets(primary)
+    op = luck.openness(s3[s3.team_id == team], bk[bk.game_id.isin(s3.game_id)], hid,
+                       rc["bootstrap_reps"], seed)
+    on3 = ((s3.team_id == team) & s3.on).to_numpy()
+    op["share_covered"] = op.pop("covered") / len(s3)
+    # his offense per 1 point of 3P% on every Hugo-on three
+    op["offense_per_point"] = fit(luck.row_luck(poss, s3, np.where(on3, 0.03, 0.0)))["off"]
+    op["gap"] = 100 * float((s3.made - f3["p"]["full"])[on3].mean())
     league = {"3s": float(l3.sum()), "FTs": float(l1.sum())}
 
     # checks: the split must add up, and league-wide luck must be near zero
@@ -419,6 +474,10 @@ def main() -> None:
         f"error of RAPM falls from {wmse_raw:,.0f} to {wmse_adj:,.0f} on the adjusted target, "
         "mostly because the target itself is less noisy.",
         "",
+        "## Side note: were Boston's threes more open with Hugo on?",
+        "",
+        *openness_note(op),
+        "",
         "## Method and limits",
         "",
         f"- Shooter skill uses only games before the one being scored, padded with k = "
@@ -430,9 +489,9 @@ def main() -> None:
         "changed, so credit for creating open or close shots stays.",
         "- Play-by-play labels that depend on the result are not used: assisted, bank, "
         "running, fastbreak.",
-        "- Defender distance isn't available per shot. If Boston's threes with Hugo on were "
-        "more open than their location suggests, some of what is called luck here is real; "
-        "the same goes for opponents' threes and his defense.",
+        "- Defender distance isn't available per shot, so it isn't in the shooting model. The "
+        "side note above checks Boston's threes with game-level counts; opponents' threes, "
+        "which bear on his defense, are not checked.",
         "- Two-point shooting is left alone, as the plan specifies.",
         "",
         "![Calibration, raw vs adjusted RAPM, and sources of luck](figures/test2_luck.png)",
@@ -446,7 +505,7 @@ def main() -> None:
         "margin_to_threshold": margin, "alternative_totals": other,
         "calibration": cal.to_dict("records"), "league_luck_points": league,
         "skill": {"k": x["k"], "decay": {s: x[s]["tune"]["decay"] for s in ("fg3", "ft")}},
-        "coef_3p": x["coef"], "branch": branch, "decision": text})
+        "coef_3p": x["coef"], "openness": op, "branch": branch, "decision": text})
     print("\n".join(lines))
 
 

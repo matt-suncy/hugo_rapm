@@ -189,3 +189,62 @@ def second_chance_value(poss: pd.DataFrame, shots: pd.DataFrame) -> float:
     this up, so its net value is 3 minus it (sensitivity check only)."""
     second = shots.qualifiers.str.contains("2ndchance", regex=False) & shots.made.astype(bool)
     return float(shots.value[second].sum() / poss.oreb_available.sum())
+
+
+# --------------------------------------------------------- side check: defender distance
+
+BUCKETS = ("close", "open", "wide")
+
+
+def openness(threes: pd.DataFrame, buckets: pd.DataFrame, hid: int, reps: int, seed: int
+             ) -> dict:
+    """How open a team's threes were with player `hid` on the floor.
+
+    `threes`: the team's 3PA with game_id, shooter_id and `on` (hid on the floor).
+    `buckets`: league-wide `ingest.defender_buckets` for the same games.
+
+    Openness of a player-game is the 3P% its defender-distance mix would give at league
+    average shooting. The source doesn't say which shot was which, so teammates' on-off
+    difference comes from regressing it on the share of the shooter's threes that game
+    taken with hid on, with shooter and game effects. hid's own threes are all "on", so they
+    are compared with the league average instead. `combined` weights the two by attempts.
+    Differences are in percentage points; draws resample the team's games.
+    """
+    a, m = (buckets[[f"{s}_{b}" for b in BUCKETS]].to_numpy(float) for s in "am")
+    rate = m.sum(0) / a.sum(0)
+    lg = np.array([a.sum(0) @ rate, a.sum(0)[2]]) / a.sum()        # implied 3P%, wide share
+    n = a.sum(1)
+    b = buckets.assign(n=n, implied=a @ rate / np.where(n > 0, n, 1),
+                       wide=a[:, 2] / np.where(n > 0, n, 1))
+    g = (threes.groupby(["game_id", "shooter_id"]).on.agg(["size", "sum"]).reset_index()
+         .merge(b[b.n > 0], on=["game_id", "shooter_id"]))
+    game, games = pd.factorize(g.game_id)
+    own = (g.shooter_id == hid).to_numpy()
+    t = g[~own]
+    y, y_own = t[["implied", "wide"]].to_numpy(), g.loc[own, ["implied", "wide"]].to_numpy()
+    x = np.column_stack([t["sum"] / t["size"], pd.get_dummies(t.shooter_id),
+                         pd.get_dummies(t.game_id).iloc[:, 1:]]).astype(float)
+
+    def estimate(times: np.ndarray) -> np.ndarray:
+        """[teammates, own, combined] x [implied 3P%, wide-open share]."""
+        wt, wo = t.n * times[game[~own]], g.n[own] * times[game[own]]
+        sw = np.sqrt(wt.to_numpy())[:, None]
+        mates = np.linalg.lstsq(x * sw, y * sw, rcond=None)[0][0]
+        mine = wo.to_numpy() @ y_own / wo.sum() - lg
+        n_mates = (t["sum"] * times[game[~own]]).sum()
+        n_mine = (g["size"][own] * times[game[own]]).sum()
+        return 100 * np.stack([mates, mine, (n_mates * mates + n_mine * mine)
+                               / (n_mates + n_mine)])
+
+    rng, k = np.random.default_rng(seed), len(games)
+    est = estimate(np.ones(k))
+    draws = np.stack([estimate(np.bincount(rng.integers(0, k, k), minlength=k))
+                      for _ in range(reps)])
+    lo, hi = np.percentile(draws, [2.5, 97.5], axis=0)
+    out = {who: {what: {"est": est[i, j], "p2.5": lo[i, j], "p97.5": hi[i, j],
+                        "se": draws[:, i, j].std()}
+                 for j, what in enumerate(("implied", "wide"))}
+           for i, who in enumerate(("teammates", "own", "combined"))}
+    return {**out, "bucket_3p": dict(zip(BUCKETS, rate, strict=True)), "league_wide": lg[1],
+            "covered": n.sum(), "n_on_teammates": int(t["sum"].sum()),
+            "n_on_own": int(g["size"][own].sum())}
