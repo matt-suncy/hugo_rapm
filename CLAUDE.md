@@ -13,7 +13,7 @@ decision-rule branch fired.
 
 ```bash
 uv sync                      # env (Python 3.11); always run code via `uv run`
-make all                     # ingest -> possessions -> validate -> test0 -> stabilize -> test1
+make all                     # ingest -> possessions -> validate -> test0 -> stabilize -> test1 -> test2
 make possessions SEASON=2025-26   # one season; blank = all seasons in config.yaml
 make test                    # uv run pytest -q
 uv run pytest tests/test_possessions.py::test_ft_credit_uses_lineup_at_foul   # single test
@@ -86,5 +86,11 @@ Modules run as `python -m src.<module>` (e.g. `src.analysis.test0_baseline`). Im
    `common.save_result`) so later tests and the final report read numbers, not markdown.
    `notebooks/` are meant to be thin wrappers over these.
 
-The plan's deliverables tree names `src/luck.py`, `box_prior.py`, `context.py`, `factors.py`
-and `simulate.py` for Tests 2–7. Their order of work is in plan section 8.
+7. **`src/luck.py`** (Test 2): expected 3P/FT makes from strictly earlier games, and luck
+   points per possession row. Pass `points_adj` to `rapm.stints(value_col=...)`. Never use
+   `assisted`, `bank`, `running` or `fastbreak` as features: those labels depend on the
+   result. Compare raw and adjusted fits at the same λ; at fixed λ the fit is linear in
+   points, so differences split exactly by source.
+
+The plan's deliverables tree names `box_prior.py`, `context.py`, `factors.py`
+and `simulate.py` for Tests 3–7. Their order of work is in plan section 8.

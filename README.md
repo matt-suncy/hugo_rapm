@@ -8,7 +8,7 @@ their decision rules, is in [hugo_gonzalez_rapm_analysis_plan.md](hugo_gonzalez_
 
 ```bash
 uv sync            # Python 3.11 env from pyproject.toml / uv.lock
-make all           # ingest -> possessions -> validate -> Test 0 -> k estimation -> Test 1
+make all           # ingest -> possessions -> validate -> Test 0 -> k estimation -> Tests 1 and 2
 make test          # unit tests
 ```
 
@@ -40,4 +40,5 @@ logged in [reports/data_gaps.md](reports/data_gaps.md).
 | Test 0 baseline RAPM | done (1-year and multi-year fits) | `reports/test0_baseline.md` |
 | §4.4 padding k | done | `reports/stabilize_k.md` |
 | Test 1 uncertainty / winner's curse | done: noise is substantial (reliability and persistence checks fail) | `reports/test1_uncertainty.md` |
-| Tests 2–8 | not started | |
+| Test 2 shot-luck adjustment | done: partial drop, +3.41 to +2.46; luck explains about a fifth of the offensive gap (borderline with "stays near +3") | `reports/test2_luck.md` |
+| Tests 3–8 | not started | |
