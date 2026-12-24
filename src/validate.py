@@ -152,8 +152,9 @@ def report(season: str) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--season", default=config.load()["seasons"]["primary"])
-    print(report(ap.parse_args().season))
+    ap.add_argument("--seasons", nargs="*", help="defaults to every season the tests need")
+    for s in ap.parse_args().seasons or config.all_seasons():
+        print(report(s))
 
 
 if __name__ == "__main__":

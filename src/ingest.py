@@ -133,12 +133,12 @@ def pbpstats_totals(season: str, kind: str = "Player") -> pd.DataFrame:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--seasons", nargs="*", help="defaults to primary + history")
+    ap.add_argument("--seasons", nargs="*", help="defaults to every season the tests need")
     ap.add_argument("--totals-only", action="store_true")
     args = ap.parse_args()
     cfg = config.load()
     config.ensure_dirs()
-    seasons = args.seasons or [cfg["seasons"]["primary"], *cfg["seasons"]["history"]]
+    seasons = args.seasons or config.all_seasons()
     for s in sorted(set(seasons) | set(cfg["seasons"]["totals_history"])):
         print(f"[ingest] pbpstats totals {s}")
         pbpstats_totals(s)

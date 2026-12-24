@@ -23,6 +23,14 @@ def load(path: Path | None = None) -> dict:
         return yaml.safe_load(f)
 
 
+def all_seasons() -> list[str]:
+    """Every season the tests need possessions for, oldest first: history, the Test 0
+    reference window, and the primary season."""
+    cfg = load()
+    return sorted({*cfg["seasons"]["history"], *cfg["reference_rapm"]["seasons"],
+                   cfg["seasons"]["primary"]})
+
+
 def season_start_year(season: str) -> int:
     """'2025-26' -> 2025 (shufinskiy archives are keyed by the season's start year)."""
     return int(season[:4])

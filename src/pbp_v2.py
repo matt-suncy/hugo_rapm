@@ -23,7 +23,8 @@ ball is moved before it. Not handled (rare, shows up in validation): away-from-p
 that keep the ball, and other rows logged out of order.
 
 v2 has no shot coordinates or zones; `x`, `y`, `area` and `areaDetail` are left empty and
-`shotDistance` is parsed from the description.
+`shotDistance` is parsed from the description. `possessions.add_zones` fills in zones and
+locations from ShotChartDetail, using `actionNumber` (v2's EVENTNUM).
 """
 
 from __future__ import annotations
@@ -42,11 +43,11 @@ _DIST = re.compile(r"(\d+)'")
 ACTION = {MADE: "2pt", MISS: "2pt", FT: "freethrow", REB: "rebound", TOV: "turnover",
           FOUL: "foul", VIOL: "violation", TIMEOUT: "timeout", JUMP: "jumpball",
           EJECT: "ejection", START: "period", END: "period"}
-COLUMNS = ["gameId", "orderNumber", "period", "clock", "actionType", "subType", "descriptor",
-           "qualifiers", "personId", "teamId", "possession", "shotResult", "assistPersonId",
-           "foulDrawnPersonId", "stealPersonId", "blockPersonId", "jumpBallWonPersonId",
-           "jumpBallLostPersonId", "scoreHome", "scoreAway", "area", "areaDetail",
-           "shotDistance", "x", "y", "description"]
+COLUMNS = ["gameId", "actionNumber", "orderNumber", "period", "clock", "actionType", "subType",
+           "descriptor", "qualifiers", "personId", "teamId", "possession", "shotResult",
+           "assistPersonId", "foulDrawnPersonId", "stealPersonId", "blockPersonId",
+           "jumpBallWonPersonId", "jumpBallLostPersonId", "scoreHome", "scoreAway", "area",
+           "areaDetail", "shotDistance", "x", "y", "description"]
 
 
 def _player(r, n: int) -> int:
@@ -94,7 +95,8 @@ def _events(g: pd.DataFrame) -> list[dict]:
             continue
         d = _desc(r)
         e = dict.fromkeys(COLUMNS, np.nan)
-        e.update(gameId=int(r.GAME_ID), period=int(r.PERIOD), clock=_clock(r.PCTIMESTRING),
+        e.update(gameId=int(r.GAME_ID), actionNumber=int(r.EVENTNUM), period=int(r.PERIOD),
+                 clock=_clock(r.PCTIMESTRING),
                  description=d, qualifiers="", personId=_player(r, 1), teamId=_team(r, 1),
                  subType="", descriptor=np.nan, scoreHome=score[0], scoreAway=score[1],
                  _type=k)

@@ -359,7 +359,25 @@ def _shot(r, gid: int, period: int, team: int, value: int, made: bool) -> dict:
             "shot_distance": r.shotDistance, "x": r.x, "y": r.y,
             "descriptor": r.descriptor, "sub_type": r.subType,
             "assisted": bool(pd.notna(r.assistPersonId) and r.assistPersonId > 0),
-            "qualifiers": r.qualifiers if isinstance(r.qualifiers, str) else ""}
+            "qualifiers": r.qualifiers if isinstance(r.qualifiers, str) else "",
+            "event_id": r.actionNumber}
+
+
+def add_zones(shots: pd.DataFrame, detail: pd.DataFrame) -> pd.DataFrame:
+    """Add `zone`, `loc_x` and `loc_y` to field goals from ShotChartDetail, whose
+    GAME_EVENT_ID is the play-by-play event number in both the CDN and v2 archives.
+
+    The play-by-play has no zones before 2022-23 and labels ~3% of later shots differently,
+    so `zone` is the column to use across seasons; `area` is the play-by-play's own label.
+    loc_x/loc_y are tenths of a foot from the basket. A shot is matched only if the shooter
+    agrees too; the few unmatched ones, and free throws, get missing values.
+    """
+    d = detail[["GAME_ID", "GAME_EVENT_ID", "PLAYER_ID", "SHOT_ZONE_BASIC", "LOC_X", "LOC_Y"]]
+    d = d.set_axis(["game_id", "event_id", "shooter_id", "zone", "loc_x", "loc_y"], axis=1)
+    out = shots.merge(d, on=["game_id", "event_id", "shooter_id"], how="left",
+                      validate="many_to_one")
+    out.loc[out.value == 1, ["zone", "loc_x", "loc_y"]] = None
+    return out
 
 
 # --------------------------------------------------------------------------- garbage time
@@ -410,14 +428,16 @@ def build(season: str, allow_api_fill: bool = True) -> tuple[pd.DataFrame, pd.Da
     poss = pd.DataFrame(all_rows)
     poss["season"] = season
     poss["garbage_time"] = garbage_time_flags(poss, cfg["garbage_time"])
-    shots = pd.DataFrame(all_shots)
+    shots = add_zones(pd.DataFrame(all_shots), ingest.archive("shotdetail", season))
     config.ensure_dirs()
     poss.to_parquet(config.PROCESSED / f"possessions_{season}.parquet", index=False)
     shots.to_parquet(config.PROCESSED / f"shots_{season}.parquet", index=False)
     pd.DataFrame(issues).to_csv(config.PROCESSED / f"lineup_issues_{season}.csv", index=False)
     pd.DataFrame(failed, columns=["game_id", "error"]).to_csv(
         config.PROCESSED / f"failed_games_{season}.csv", index=False)
+    no_zone = shots[shots.value != 1].zone.isna().sum()
     print(f"[possessions] {season}: {poss.poss.sum():,} possessions, "
+          f"{no_zone} field goals without a zone, "
           f"{len(failed)} failed games, {sum(1 for i in issues if i['detected'] >= 0)} "
           f"periods needed starter fill")
     return poss, shots
@@ -425,10 +445,11 @@ def build(season: str, allow_api_fill: bool = True) -> tuple[pd.DataFrame, pd.Da
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--season", default=config.load()["seasons"]["primary"])
+    ap.add_argument("--seasons", nargs="*", help="defaults to every season the tests need")
     ap.add_argument("--no-api-fill", action="store_true")
     a = ap.parse_args()
-    build(a.season, allow_api_fill=not a.no_api_fill)
+    for s in a.seasons or config.all_seasons():
+        build(s, allow_api_fill=not a.no_api_fill)
 
 
 if __name__ == "__main__":

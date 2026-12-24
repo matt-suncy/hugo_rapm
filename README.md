@@ -15,11 +15,16 @@ make test          # unit tests
 All downloads are cached in `data/raw/` and logged with retrieval times in
 `data/raw/manifest.csv`. Once the cache is filled, `make all` runs offline.
 
+`make all` builds every season the tests need (2018-19 to 2025-26). Set `SEASON` to work on
+one, e.g. `make possessions SEASON=2025-26`. One input can't be downloaded: Test 0 needs the
+user-supplied RAPM spreadsheet at the path in `config.yaml` `reference_rapm`.
+
 ## Data sources
 
 | Source | Used for | Retrieved |
 |---|---|---|
 | [shufinskiy/nba_data](https://github.com/shufinskiy/nba_data) `cdnnba_<year>` (NBA CDN play-by-play dumps) | lineups, possessions, shots | see manifest |
+| shufinskiy/nba_data `shotdetail_<year>` (ShotChartDetail dumps) | shot zones and locations, every season | see manifest |
 | shufinskiy/nba_data `nbastats_<year>` (stats.nba.com v2 play-by-play) | lineups and possessions for 2018-19 and 2019-20 | see manifest |
 | api.pbpstats.com `get-games`, `get-totals`, `get-game-stats` | parse validation, season totals for k estimation, fallback for 5 OT period starters | see manifest |
 | User-supplied multi-year RAPM spreadsheet (2020-21 to 2026-27) | Test 0 league-wide check | `config.yaml` `reference_rapm` |
@@ -31,7 +36,7 @@ logged in [reports/data_gaps.md](reports/data_gaps.md).
 
 | Step | State | Output |
 |---|---|---|
-| Ingest + possession table | done | `data/processed/possessions_2025-26.parquet`, `reports/validation_2025-26.md` |
+| Ingest + possession table | done | `data/processed/possessions_<season>.parquet`, `reports/validation_<season>.md` |
 | Test 0 baseline RAPM | done (1-year and multi-year fits) | `reports/test0_baseline.md` |
 | §4.4 padding k | done | `reports/stabilize_k.md` |
 | Test 1 uncertainty / winner's curse | done: noise is substantial (reliability and persistence checks fail) | `reports/test1_uncertainty.md` |

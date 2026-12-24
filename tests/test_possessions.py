@@ -14,6 +14,7 @@ def _game(events: list[tuple]) -> pd.DataFrame:
     df = pd.DataFrame(events, columns=COLS)
     df["gameId"], df["period"] = 99, 1
     df["orderNumber"] = np.arange(len(df)) * 10
+    df["actionNumber"] = np.arange(len(df)) + 1
     for c in ("stealPersonId", "blockPersonId", "area", "areaDetail", "shotDistance", "x", "y",
               "description"):
         df[c] = np.nan
@@ -121,3 +122,17 @@ def test_fill_starters_zero_second_lineup_at_period_start():
     picked = P._fill_starters({1, 2, 3, 4}, excluded={6, 7}, period_lineups=[after],
                               prev_end={1, 2, 3, 4, 9}, subs=subs, start_clock=300)
     assert picked == true_start
+
+
+def test_add_zones_matches_on_event_and_shooter():
+    shots = pd.DataFrame({"game_id": 99, "event_id": [3, 4, 5, 6],
+                          "shooter_id": [13, 22, 24, 26], "value": [3, 2, 2, 1]})
+    detail = pd.DataFrame({
+        "GAME_ID": 99, "GAME_EVENT_ID": [3, 4, 5], "PLAYER_ID": [13, 22, 77],
+        "SHOT_ZONE_BASIC": ["Left Corner 3", "Restricted Area", "Mid-Range"],
+        "LOC_X": [-230, 5, 100], "LOC_Y": [10, 8, 90]})
+    out = P.add_zones(shots, detail)
+    assert len(out) == 4
+    assert out.zone[:2].tolist() == ["Left Corner 3", "Restricted Area"]
+    assert out.loc_x[0] == -230
+    assert out.zone[2:].isna().all()    # shooter mismatch, free throw

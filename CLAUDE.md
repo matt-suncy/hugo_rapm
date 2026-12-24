@@ -14,7 +14,7 @@ decision-rule branch fired.
 ```bash
 uv sync                      # env (Python 3.11); always run code via `uv run`
 make all                     # ingest -> possessions -> validate -> test0 -> stabilize -> test1
-make possessions SEASON=2025-26
+make possessions SEASON=2025-26   # one season; blank = all seasons in config.yaml
 make test                    # uv run pytest -q
 uv run pytest tests/test_possessions.py::test_ft_credit_uses_lineup_at_foul   # single test
 make lint                    # ruff, line length 100
@@ -62,7 +62,9 @@ Modules run as `python -m src.<module>` (e.g. `src.analysis.test0_baseline`). Im
      only one row has `poss=1`.
    - FT points and possession credit go to the lineup on the floor at the foul.
    - A period's last run with no shot, FT or turnover isn't counted as a possession.
-   - `shots_<season>.parquet` links each FGA/FTA to its possession row via `row_id`.
+   - `shots_<season>.parquet` links each FGA/FTA to its possession row via `row_id`. Use its
+     `zone`/`loc_x`/`loc_y` (ShotChartDetail, every season); `area` and `x`/`y` come from the
+     play-by-play, are missing in early seasons, and label ~3% of shots differently.
    - Garbage time is flagged per config and reverted if the game gets close again.
 3. **`src/validate.py`** checks the parse against pbpstats (`reports/validation_<season>.md`).
    Points match exactly, player plus-minus is within ±5, and game possessions are within ±1
@@ -74,7 +76,9 @@ Modules run as `python -m src.<module>` (e.g. `src.analysis.test0_baseline`). Im
    (about 1,200 columns) and takes an optional prior mean `b0` (prior-informed RAPM for
    Test 3) and per-column penalties. CV and bootstrap resample by **game**, never by stint.
 5. **`src/stabilize.py`**: padded rates `(m + k·p_lg)/(n + k)`, with k estimated by
-   beta-binomial MLE, split-half reliability and next-season out-of-sample error. Results
+   beta-binomial MLE, split-half reliability and next-season out-of-sample error (`ftr` skips
+   beta-binomial, because free throws come in pairs). Never sum pbpstats percentage columns
+   across a traded player's team rows. Results
    go to `data/processed/stabilize_k.csv`; use those k values wherever the plan says
    "stabilized".
 6. **`src/analysis/testN_*.py`**: one runner per plan test. Each writes `reports/testN_*.md`,

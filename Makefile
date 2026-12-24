@@ -1,5 +1,7 @@
 PY := uv run python
-SEASON ?= 2025-26
+# Blank = every season the tests need (config.yaml). Set it to work on one season, e.g.
+# `make possessions SEASON=2025-26`.
+SEASON ?=
 
 .PHONY: all setup data possessions validate test0 test1 stabilize test lint clean-processed
 
@@ -12,10 +14,10 @@ data:
 	$(PY) -m src.ingest --seasons $(SEASON)
 
 possessions:
-	$(PY) -m src.possessions --season $(SEASON)
+	$(PY) -m src.possessions --seasons $(SEASON)
 
 validate:
-	$(PY) -m src.validate --season $(SEASON)
+	$(PY) -m src.validate --seasons $(SEASON)
 
 test0:
 	$(PY) -m src.analysis.test0_baseline

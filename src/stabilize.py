@@ -4,9 +4,12 @@
 
 is the posterior mean under a Beta(k p_lg, k (1 - p_lg)) prior. k is estimated three ways:
   1. beta-binomial maximum likelihood on player-season (makes, attempts): k = alpha + beta
-  2. split-half reliability on trial-level data: reliability(n) = n / (n + k), so k is the
-     sample size at which reliability is 0.5
+  2. split-half reliability: reliability(n) = n / (n + k), so k is the sample size at which
+     reliability is 0.5. Shooting splits single attempts; oreb, tov and ftr split games
   3. out-of-sample: the k that best predicts season N+1 rates from season N rates
+
+`k_chosen` is the geometric mean of the three, minus beta-binomial for the stats in
+CLUSTERED, whose trials aren't independent.
 
 Run as a module to estimate k for every stat in STATS and write
 data/processed/stabilize_k.csv and reports/stabilize_k.md.
@@ -18,6 +21,12 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
 from scipy.special import betaln, expit, logit
+
+from src.rapm import OFF
+
+# Free throws come in pairs, so FTA / (FTA + FGA) breaks the beta-binomial's independent-trials
+# assumption: it reads the clustering as real spread between players and understates k.
+CLUSTERED = {"ftr"}
 
 
 def stable_rate(m, n, p_lg, k):
@@ -78,6 +87,29 @@ def split_half_k(trials: pd.DataFrame, min_trials: int, reps: int, seed: int,
     return {"k": float(k), "r_half": r, "n_half": nh, "players": len(np.unique(pid))}
 
 
+def split_half_k_games(games: pd.DataFrame, min_trials: int, reps: int, seed: int) -> dict:
+    """Split-half k from per-game counts (columns player_id, game_id, m, n).
+
+    Whole games go to a random half, so trials that come in clusters (two free throws per
+    trip) stay together and their dependence shows up as noise, as it should.
+    """
+    rng = np.random.default_rng(seed)
+    total = games.groupby("player_id").n.transform("sum")
+    g = games[total >= min_trials]
+    if g.player_id.nunique() < 20:
+        return {"k": np.nan, "r_half": np.nan, "n_half": np.nan, "players": 0}
+    rs, nhs = [], []
+    for _ in range(reps):
+        h = (g.assign(h=rng.integers(0, 2, len(g))).groupby(["player_id", "h"])[["m", "n"]]
+             .sum().unstack("h").dropna())
+        h = h[(h["n"] > 0).all(axis=1)]
+        rs.append(np.corrcoef(h["m"][0] / h["n"][0], h["m"][1] / h["n"][1])[0, 1])
+        nhs.append(h["n"].size / np.sum(1 / h["n"].to_numpy()))
+    r, nh = float(np.mean(rs)), float(np.mean(nhs))
+    k = nh * (1 - r) / r if r > 0 else np.inf
+    return {"k": float(k), "r_half": r, "n_half": nh, "players": g.player_id.nunique()}
+
+
 # --------------------------------------------------------------------------- method 3
 
 def oos_k(totals: pd.DataFrame, k_grid: list[float], season_order: list[str]) -> dict:
@@ -123,11 +155,15 @@ def _oreb_opportunities(t: pd.DataFrame, kind: str) -> pd.Series:
 
 def season_counts(tot: pd.DataFrame) -> pd.DataFrame:
     """Per player-season (m, n) for every stat from pbpstats totals (zeros are omitted
-    by the API, hence the fillna)."""
+    by the API, hence the fillna). Traded players have one row per team, so opportunities
+    are backed out of rebound % per row, before the rows are summed."""
     num = tot.select_dtypes("number").columns.drop("EntityId")
-    t = tot[["EntityId", *num]].fillna(0).groupby("EntityId").sum()
+    rows = tot[["EntityId", *num]].fillna(0).reset_index(drop=True)
+    rows["oreb_opp"] = (_oreb_opportunities(rows, "TwoPt")
+                        + _oreb_opportunities(rows, "ThreePt"))
+    t = rows.groupby("EntityId").sum()
     fg_oreb = t.OffTwoPtRebounds + t.OffThreePtRebounds
-    opp = _oreb_opportunities(t, "TwoPt") + _oreb_opportunities(t, "ThreePt")
+    opp = t.oreb_opp
     fga = t.FG2A + t.FG3A
     stats = {
         "fg3": (t.FG3M, t.FG3A),
@@ -153,8 +189,42 @@ def shot_trials(shots: pd.DataFrame) -> dict[str, pd.DataFrame]:
             "fg2_rim": s[(s.value == 2) & rim], "fg2_nonrim": s[(s.value == 2) & ~rim]}
 
 
+def game_counts(events: pd.DataFrame, poss: pd.DataFrame, shots: pd.DataFrame
+                ) -> dict[str, pd.DataFrame]:
+    """Per player-game (m, n) for the stats with no shot-level outcome, from our parse.
+    Same definitions as `season_counts`."""
+    key = ["player_id", "game_id"]
+    ev = events[events.gameId.isin(poss.game_id.unique()) & (events.personId > 0)]
+    ev = ev.rename(columns={"personId": "player_id", "gameId": "game_id"})
+    fga = shots.value != 1
+
+    # opportunities: teammates' and own FG misses while on the floor
+    miss = shots[fga & ~shots.made.astype(bool)].groupby("row_id").size().rename("n")
+    opp = (poss.set_index("row_id")[["game_id", *OFF]].join(miss, how="inner")
+           .melt(id_vars=["game_id", "n"], value_vars=OFF, value_name="player_id")
+           .groupby(key).n.sum())
+    shot_type = (events[["gameId", "actionNumber", "actionType"]]
+                 .set_axis(["game_id", "shotActionNumber", "shot_type"], axis=1))
+    reb = ev[(ev.actionType == "rebound") & (ev.subType == "offensive")].merge(
+        shot_type, on=["game_id", "shotActionNumber"], how="left")
+    reb = reb[reb.shot_type.isin(["2pt", "3pt"])].groupby(key).size()
+
+    by = shots.rename(columns={"shooter_id": "player_id"}).assign(fga=fga, fta=~fga)
+    att = by.groupby(key)[["fga", "fta"]].sum()
+    tov = ev[ev.actionType == "turnover"].groupby(key).size()
+    tv = att.join(tov.rename("m"), how="outer").fillna(0)
+
+    out = {
+        "oreb": pd.concat([reb.rename("m"), opp], axis=1).fillna(0),
+        "tov": tv.assign(n=tv.fga + 0.44 * tv.fta + tv.m)[["m", "n"]],
+        "ftr": pd.DataFrame({"m": att.fta, "n": att.fta + att.fga}),
+    }
+    return {s: d[d.n > 0].rename_axis(key).reset_index() for s, d in out.items()}
+
+
 def main() -> None:
     from src import config, ingest
+    from src.possessions import season_events
 
     cfg = config.load()
     sc = cfg["stabilize"]
@@ -166,15 +236,19 @@ def main() -> None:
     counts.to_parquet(config.PROCESSED / "stat_counts_by_season.parquet", index=False)
     shots = pd.read_parquet(config.PROCESSED / f"shots_{primary}.parquet")
     trials = shot_trials(shots)
+    by_game = game_counts(season_events(primary), pd.read_parquet(
+        config.PROCESSED / f"possessions_{primary}.parquet"), shots)
 
     rows, curves = [], []
     for stat, c in counts.groupby("stat", sort=False):
         bb = [fit_beta_binomial(d.m, d.n) for _, d in c.groupby("season")]
         oos = oos_k(c, sc["k_grid"], seasons)
         cur = c[c.season == primary]
-        sh = (split_half_k(trials[stat], sc["split_half_min_trials"], sc["split_half_reps"],
-                           cfg["seed"]) if stat in trials else {"k": np.nan, "r_half": np.nan})
-        ks = [x for x in (np.median([k for _, k in bb]), sh["k"], oos["k"]) if np.isfinite(x)]
+        split, data = ((split_half_k, trials[stat]) if stat in trials
+                       else (split_half_k_games, by_game[stat]))
+        sh = split(data, sc["split_half_min_trials"], sc["split_half_reps"], cfg["seed"])
+        k_bb = np.nan if stat in CLUSTERED else np.median([k for _, k in bb])
+        ks = [x for x in (k_bb, sh["k"], oos["k"]) if np.isfinite(x)]
         rows.append({
             "stat": stat,
             "p_lg_primary": league_mean(cur.m, cur.n),
@@ -194,12 +268,17 @@ def main() -> None:
         "# Stabilization padding k (plan section 4.4)",
         "",
         f"Season totals: {seasons[0]} to {primary} (api.pbpstats.com). Split-half uses "
-        f"{primary} trial-level shots from our parse (players with ≥"
-        f"{sc['split_half_min_trials']} attempts).",
+        f"{primary} data from our parse (players with ≥{sc['split_half_min_trials']} "
+        "attempts or opportunities): random attempts for shooting, random games for `oreb`, "
+        "`tov` and `ftr`.",
         "",
-        "`k_chosen` is the geometric mean of the available estimates. `max_ratio` is the "
-        "largest/smallest estimate; above ~2 the methods disagree and the stat needs a "
+        "`k_chosen` is the geometric mean of the estimates used. `max_ratio` is the "
+        "largest/smallest of them; above ~2 the methods disagree and the stat needs a "
         "closer look before it feeds downstream tests.",
+        "",
+        "`ftr` leaves out its beta-binomial estimate: free throws come in pairs, and that "
+        "method assumes independent attempts, so it understates k. Splitting by game keeps "
+        "the pairs together.",
         "",
         res.to_markdown(index=False, floatfmt=".3g"),
         "",

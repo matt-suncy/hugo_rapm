@@ -46,3 +46,26 @@ def test_oos_k_prefers_moderate_padding():
                                   "m": rng.binomial(n, true), "n": n}))
     out = S.oos_k(pd.concat(rows), [1, 10, 50, 100, 150, 200, 400, 1000, 5000], ["a", "b", "c"])
     assert 50 <= out["k"] <= 400 and not out["at_edge"]
+
+
+def test_split_half_games_recovers_k():
+    rng = np.random.default_rng(4)
+    true, _, _ = _bb(players=400, seed=4)
+    n = rng.integers(2, 12, (400, 60))
+    games = pd.DataFrame({
+        "player_id": np.repeat(np.arange(400), 60), "game_id": np.tile(np.arange(60), 400),
+        "m": rng.binomial(n, true[:, None]).ravel(), "n": n.ravel()})
+    out = S.split_half_k_games(games, min_trials=100, reps=5, seed=5)
+    assert 80 < out["k"] < 280
+
+
+def test_traded_player_opportunities_add_up():
+    """Two team rows at 10% on 100 misses each are 200 opportunities, not 100."""
+    cols = ["FG2A", "FG3A", "FG2M", "FG3M", "FtPoints", "FTA", "AtRimFGM", "AtRimFGA",
+            "Turnovers"]
+    row = {**dict.fromkeys(cols, 1), "OffPoss": 200, "OffTwoPtRebounds": 5,
+           "OffTwoPtReboundPct": 0.1, "OffThreePtRebounds": 5, "OffThreePtReboundPct": 0.1}
+    c = S.season_counts(pd.DataFrame([{"EntityId": 1, **row}, {"EntityId": 1, **row},
+                                      {"EntityId": 2, **row}]))
+    n = c[c.stat == "oreb"].set_index("player_id").n
+    assert n[1] == 200 and n[2] == 100
