@@ -3,9 +3,9 @@ PY := uv run python
 # `make possessions SEASON=2025-26`.
 SEASON ?=
 
-.PHONY: all setup data possessions validate test0 test1 test2 test5 stabilize test lint clean-processed
+.PHONY: all setup data possessions validate test0 test1 test2 test4 test5 stabilize test lint clean-processed
 
-all: data possessions validate test0 stabilize test1 test2 test5
+all: data possessions validate test0 stabilize test1 test2 test5 test4
 
 setup:
 	uv sync
@@ -27,6 +27,9 @@ test1:
 
 test2:
 	$(PY) -m src.analysis.test2_luck
+
+test4:
+	$(PY) -m src.analysis.test4_context
 
 test5:
 	$(PY) -m src.analysis.test5_factors

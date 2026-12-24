@@ -93,6 +93,27 @@ test2:
   distance_bins_ft: [25, 26, 27, 28, 30, 33, 40]   # edges, above-the-break threes
   low_volume_attempts: 200      # "low-volume shooter" in the calibration table
 
+# Test 4 (H5). Set after looking at who shared the floor with Hugo but before any refit.
+# These numbers are our choices, not the plan's. Taking possessions away shrinks a ridge
+# estimate whoever the teammate is, so each drop is judged against placebos that slide the
+# teammate's on/off pattern along Hugo's own season (src/context.py). A check is "sharp" when
+# his total at Test 1's λ falls at least `sharp_drop` below the placebo mean and the chance of
+# a drop that unusual, allowing for all the checks together, is at most `family_p`.
+test4:
+  high_overlap_share: 0.30      # leave-one-out: teammates on for this share of his possessions
+  collinear_corr: 0.70          # the plan's flag for on-court correlation
+  sharp_drop: 0.333
+  family_p: 0.10                # one-sided, in line with the 80% intervals of Tests 1 and 2
+  placebo_reps: 300
+  interaction_top: 3            # Hugo x his most-shared teammates
+  interaction_penalty: 2.0      # "strong regularization": this times λ
+  interaction_penalty_alternatives: [1.0, 4.0]
+  regular_min_possessions: 500  # teammates in the condition number
+  # Follow-up on the largest fall, added after seeing the result; none of it decides.
+  calibration_pairs: 100        # ordinary player-teammate pairs run through the same check
+  calibration_share: [0.40, 0.62]
+  calibration_reps: 30
+
 # Test 5 (H3 vs H2). Set before any of Hugo's factor numbers were looked at. The plan says
 # "concentrated" without a number; the user agreed to "more than half". It is applied to raw
 # offensive RAPM at Test 1's λ, split exactly by factor (src/factors.py). Shooting = 2P + 3P;

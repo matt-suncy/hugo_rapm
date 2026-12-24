@@ -8,7 +8,7 @@ their decision rules, is in [hugo_gonzalez_rapm_analysis_plan.md](hugo_gonzalez_
 
 ```bash
 uv sync            # Python 3.11 env from pyproject.toml / uv.lock
-make all           # ingest -> possessions -> validate -> Test 0 -> k estimation -> Tests 1, 2 and 5
+make all           # ingest -> possessions -> validate -> Test 0 -> k estimation -> Tests 1, 2, 5 and 4
 make test          # unit tests
 ```
 
@@ -43,4 +43,5 @@ logged in [reports/data_gaps.md](reports/data_gaps.md).
 | Test 1 uncertainty / winner's curse | done: noise is substantial (reliability and persistence checks fail) | `reports/test1_uncertainty.md` |
 | Test 2 shot-luck adjustment | done: partial drop, +3.41 to +2.46; luck explains about a fifth of the offensive gap (borderline with "stays near +3") | `reports/test2_luck.md` |
 | Test 5 factor decomposition | done: shooting is 68% of his raw offensive RAPM, so that branch fires, but it flips to rebounds and turnovers once shooting luck is removed; offensive rebounding (+0.68) is the steadiest part | `reports/test5_factors.md` |
-| Tests 3, 4, 6, 7, 8 | not started | |
+| Test 4 lineup context | done: total falls from +3.41 to −1.49 without the possessions he shared with Derrick White, far beyond what losing the sample explains; mostly on defense. No other teammate passes the rule, and there is no collinearity | `reports/test4_context.md` |
+| Tests 3, 6, 7, 8 | not started | |
