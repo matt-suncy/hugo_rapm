@@ -93,6 +93,28 @@ test2:
   distance_bins_ft: [25, 26, 27, 28, 30, 33, 40]   # edges, above-the-break threes
   low_volume_attempts: 200      # "low-volume shooter" in the calibration table
 
+# Test 3 (H4). Set before Hugo's box prior was computed (Hugo's own shooting, rebounding and
+# turnover rates were already known from Test 5). Our numbers, not the plan's. The branch uses
+# the box prior for Hugo's offense (joint fit, stabilized inputs) and the data weight w that turns
+# it into published LEBRON offense when x is Hugo's RAPM at `signal_multiplier` x Test 1's λ:
+#   location_and_strength: prior <= strongly_negative and 0 <= w <= low_weight
+#   something_else:        prior >= near_zero
+#   partial:               anything else, including a negative prior that no weight can turn
+#                          into LEBRON (w < 0: a blend can't go below its own prior)
+# The raw points target decides; the luck-adjusted one (Test 2) is shown beside it. "Prior" is
+# the value that enters the fit, i.e. after centring the league's possession-weighted mean on 0.
+test3:
+  strongly_negative: -1.0
+  near_zero: -0.5
+  low_weight: 0.5
+  signal_multiplier: 0.25
+  established_min_possessions: 8000    # offense + defense, over seasons.history
+  regular_min_possessions: 500         # below this in 2025-26: replacement-level prior
+  train_lambda_grid: [1000, 2000, 3000, 4000, 6000, 8000, 12000, 20000]
+  prior_means: [-1.0, -2.0, -2.5, -3.0, -4.0]    # extra m values for the implied-w table
+  prior_scales: [0.0, 0.5, 1.0]
+  strength_multipliers: [0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0]    # x Test 1's λ
+
 # Test 4 (H5). Set after looking at who shared the floor with Hugo but before any refit.
 # These numbers are our choices, not the plan's. Taking possessions away shrinks a ridge
 # estimate whoever the teammate is, so each drop is judged against placebos that slide the

@@ -13,7 +13,7 @@ decision-rule branch fired.
 
 ```bash
 uv sync                      # env (Python 3.11); always run code via `uv run`
-make all                     # ingest -> possessions -> validate -> test0 -> stabilize -> test1 -> test2 -> test5 -> test4
+make all                     # ingest -> possessions -> validate -> test0 -> stabilize -> test1 -> test2 -> test5 -> test4 -> test3
 make possessions SEASON=2025-26   # one season; blank = all seasons in config.yaml
 make test                    # uv run pytest -q
 uv run pytest tests/test_possessions.py::test_ft_credit_uses_lineup_at_foul   # single test
@@ -105,4 +105,12 @@ Modules run as `python -m src.<module>` (e.g. `src.analysis.test0_baseline`). Im
    with `placebo_drops` (teammate patterns slid along the player's own stints); `calibrate`
    checks the placebos on ordinary pairs.
 
-The plan's deliverables tree names `box_prior.py` and `simulate.py` for Tests 3 and 7. Their order of work is in plan section 8.
+10. **`src/box_prior.py`** (Test 3): box-score prior and prior-informed RAPM. Train only on seasons
+   before the primary one, and fit box stats and player effects together (`joint`): regressing
+   finished RAPM understates the coefficients. Centre a prior with `centre` before passing it as
+   `b0` (defense in points allowed). Estimates are linear in the prior scale, and scale 0 must
+   reproduce Tests 1 and 2. Same-season box stats contain the held-out games, so judge a prior's
+   predictions with earlier seasons' box stats. Its six extra k values (usage, assists, defensive
+   rebounds, steals, blocks, 3-point share) are in `test3.json`, not `stabilize_k.csv`.
+
+The plan's deliverables tree names `simulate.py` for Test 7. The order of work is in plan section 8.
