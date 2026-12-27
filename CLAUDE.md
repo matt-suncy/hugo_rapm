@@ -13,7 +13,7 @@ decision-rule branch fired.
 
 ```bash
 uv sync                      # env (Python 3.11); always run code via `uv run`
-make all                     # ingest -> possessions -> validate -> test0 -> stabilize -> test1 -> test2 -> test5 -> test4 -> test3
+make all                     # ingest -> possessions -> validate -> test0 -> stabilize -> test1 -> test2 -> test5 -> test4 -> test3 -> test7
 make possessions SEASON=2025-26   # one season; blank = all seasons in config.yaml
 make test                    # uv run pytest -q
 uv run pytest tests/test_possessions.py::test_ft_credit_uses_lineup_at_foul   # single test
@@ -113,4 +113,10 @@ Modules run as `python -m src.<module>` (e.g. `src.analysis.test0_baseline`). Im
    predictions with earlier seasons' box stats. Its six extra k values (usage, assists, defensive
    rebounds, steals, blocks, 3-point share) are in `test3.json`, not `stabilize_k.csv`.
 
-The plan's deliverables tree names `simulate.py` for Test 7. The order of work is in plan section 8.
+11. **`src/simulate.py`** (Test 7): future seasons under an assumed true offense. Ridge is linear
+   in points, so Hugo's estimate is drawn from its exact distribution instead of refitting every
+   draw. The run stops unless its noise matches the Test 1-2 bootstraps and its response matches
+   Test 3. Splits by context reuse Test 4's placebos. When splitting stints more finely, keep
+   points on rows without a possession (`test7_scaling.split_stints`), or the base fit changes.
+
+The order of work is in plan section 8.

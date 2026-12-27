@@ -146,6 +146,40 @@ test5:
   # λ grid for the plan's one-ridge-per-factor version, each with its own denominator
   lambda_grid: [250, 500, 1000, 2000, 3000, 4000, 6000, 8000, 12000, 20000, 50000, 100000]
 
+# Test 7 (H6). Set after counting possessions per split but before any split's results; Test 4's
+# result without Derrick White was already known. Our numbers, not the plan's. Two checks decide,
+# on Hugo's raw total at Test 1's λ: only stints against the most starter-heavy third of opposing
+# fives, and all stints outside garbage time. Each refit is judged against Test 4's placebos
+# (same share of stints, slid along Hugo's season):
+#   concentrated: either falls >= sharp_drop below its placebo mean with family p <= family_p
+#   too_thin:     otherwise, if a check couldn't have caught even a complete loss of impact
+#                 (smallest detectable fall > 100%)
+#   holds:        otherwise, if neither falls by sharp_drop
+#   mixed:        otherwise
+test7:
+  sharp_drop: 0.333
+  family_p: 0.10
+  placebo_reps: 300
+  # Opposing five's strength = average season minutes per game of its players (no results in
+  # it), cut into terciles over Boston's possessions.
+  strength_buckets: 3
+  boston_top: 5                  # Boston's top players by total 2025-26 minutes
+  few_possessions: 1000          # offense + defense; splits below this are flagged
+  # Simulation: Hugo's true offense per 100. S3 = S1 for the 2025-26 workload; minutes beyond it
+  # get the measured effect against the strongest opponents (ridge main + interaction), or S1 if
+  # S1 is lower. s3_worst is the same with a fixed effect for the added minutes.
+  scenarios: {S1: 2.0, S2: -2.0}
+  s3_worst: -2.0
+  minutes_per_game: [15, 20, 25]
+  horizon_seasons: 5
+  checkpoints_per_season: 4
+  assignments: 8                 # random draws of which stretches the added minutes come from
+  draws_per_assignment: 1000
+  # New games only: 2025-26 isn't pooled in, because its result is what is being questioned.
+  # Added minutes replace the least-used Boston teammate on the floor.
+  separation: [10, 90]           # clear: S1's 10th percentile is above S2's 90th
+  calibration_tolerance: 0.25    # simulated 2025-26 noise vs Test 1's bootstrap SD
+
 stabilize:
   k_grid: [1, 2, 5, 10, 20, 30, 50, 75, 100, 150, 200, 300, 400, 500, 750, 1000, 1500, 2000]
   split_half_min_trials: 200
